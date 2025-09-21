@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Admin Dashboard</title>
+  <style>
+    /* ====== GLOBAL BLUE THEME ====== */
+    :root {
+      --primary: #1e3a8a;   /* Dark Blue */
+      --secondary: #3b82f6; /* Light Blue */
+      --background: #f1f5f9;
+      --card: #ffffff;
+      --text-dark: #1e293b;
+      --text-light: #ffffff;
+    }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: var(--background);
+      color: var(--text-dark);
+      width: 100vw;
+      min-height: 100vh;
+      box-sizing: border-box;
+      overflow-x: hidden;
+    }
+    html {
+      overflow-x: hidden;
+    }
+
+    /* ====== NAVBAR ====== */
+    .navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #004080;
+  color: #fff;
+  padding: 10px 20px;
+    }
+    .navbar h2 {
+      margin: 0;
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    .nav-right button {
+      background: var(--secondary);
+      color: var(--text-light);
+      border: none;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* ====== CONTENT LAYOUT ====== */
+    .main-content {
+      padding: 20px;
+      max-width: 1200px;
+      margin: auto;
+    }
+
+    /* ====== CARDS ====== */
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 15px;
+      margin-bottom: 20px;
+      box-shadow: 0 3px 6px rgba(0,0,0,0.1);
+    }
+    h3 {
+      margin-top: 0;
+      color: var(--primary);
+    }
+
+    /* ====== FLEX PANELS ====== */
+    .panels {
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .left-panel, .right-panel {
+      flex: 1;
+      min-width: 280px;
+    }
+
+    /* ====== FOOTER ====== */
+    .footer {
+  padding: 15px 20px;
+  text-align: center;
+  background: #004080;
+  color: white;
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  border-radius: 8px;
+  margin-top: 20px;
+    }
+    .notif-dropdown {
+      position: fixed;
+      top: 70px;
+      right: 40px;
+      background: #fff;
+      border: 1px solid #004080;
+      padding: 14px 18px;
+      border-radius: 10px;
+      display: none;
+      width: 240px;
+      box-shadow: 0px 4px 16px rgba(0,0,0,0.25);
+      z-index: 9999;
+      font-size: 1.08rem;
+      color: #222;
+    }
+  </style>
+</head>
+<body>
+  <!-- Navbar -->
+  <header class="navbar">
+    <h2 id="dashboardHeading" style="flex: 1; text-align: center; margin: 0; padding: 1rem 0; font-size: 2.2rem; letter-spacing: 1px; background: var(--header-bg, #004080); color: var(--header-color, #fff);">⚙️ Admin Dashboard</h2>
+    <div class="nav-right">
+      <div id="notifIcon" onclick="toggleNotif()" title="Notifications" style="position:relative;">
+        🔔
+        <span id="notifBadge" style="display:none;position:absolute;top:-6px;right:-6px;background:#d90429;color:#fff;font-size:0.95rem;padding:2px 7px;border-radius:12px;min-width:22px;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,0.18);font-weight:bold;">0</span>
+      </div>
+      <button id="profileBtn" style="margin-right:8px;padding:7px 18px;border-radius:7px;font-size:1.08rem;background:#fff;color:#004080;border:1.5px solid #004080;cursor:pointer;">👤 Profile</button>
+      <button onclick="logout()" title="Logout">Logout</button>
+    </div>
+  </header>
+  <!-- Notifications Dropdown -->
+  <div id="notifDropdown" class="notif-dropdown" style="display:none;">
+    <b>🔔 Notifications</b>
+    <ul id="notifList" style="margin:10px 0 0 0; padding:0; list-style:none; max-height:180px; overflow-y:auto;"></ul>
+    <button id="markAllReadBtn" style="margin-top:10px;display:none;background:#3b82f6;color:#fff;border:none;padding:6px 14px;border-radius:7px;cursor:pointer;font-size:1rem;">Mark all as read</button>
+  </div>
+
+  <div class="main-content">
+    <div class="panels">
+      <div class="left-panel">
+        <div class="card">
+          <h3>🚌 Fleet Management</h3>
+          <input type="text" placeholder="🔍 Search bus..." oninput="searchBus(this.value)" style="width:100%;margin-bottom:10px;">
+          <ul id="fleetList" style="list-style:none;padding:0;margin:0;max-height:120px;overflow-y:auto;">
+            <li>🚌 Bus 101 - Route A</li>
+            <li>🚌 Bus 102 - Route B</li>
+            <li>🚌 Bus 103 - Route C</li>
+            <li>🚌 Bus 104 - Route D</li>
+          </ul>
+        </div>
+        <div style="height:18px;"></div>
+        <div class="card">
+          <h3>‍✈️ Driver Management</h3>
+          <ul style="padding-left:0;list-style:none;">
+            <li>👨‍✈️ Driver A <span style="color:green;">● Online</span> <button style="float:right;" onclick="alert('Unassigned Driver A')">Unassign</button></li>
+            <li>👨‍✈️ Driver B <span style="color:red;">● Offline</span> <button style="float:right;" onclick="alert('Assign Driver B')">Assign</button></li>
+            <li>👨‍✈️ Driver C <span style="color:green;">● Online</span> <button style="float:right;" onclick="alert('Unassigned Driver C')">Unassign</button></li>
+          </ul>
+        </div>
+        <div class="card" id="performanceStats" style="margin-top:18px;">
+          <h3>🏆 Performance Stats & Safety Tips</h3>
+          <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;">
+            <div style="flex:1;min-width:180px;">
+              <b>Driver Performance</b>
+              <ul style="margin:8px 0 0 0;padding-left:18px;">
+                <li>⭐ Avg. Rating: <span style='color:#f59e42;font-weight:bold;'>4.7</span></li>
+                <li>🕒 On-Time Rate: <span style='color:#1e3a8a;font-weight:bold;'>96%</span></li>
+                <li>👍 Feedback: <span style='color:#22c55e;font-weight:bold;'>98% Positive</span></li>
+                <li>🛑 Incidents: <span style='color:#d90429;font-weight:bold;'>1</span> this week</li>
+              </ul>
+            </div>
+            <div style="flex:1;min-width:180px;">
+              <b>Safety Tips</b>
+              <ul id="safetyTips" style="margin:8px 0 0 0;padding-left:18px;">
+                <li>🦺 Always wear your seatbelt.</li>
+                <li>🚦 Follow all traffic signals.</li>
+                <li>📵 Avoid phone use while driving.</li>
+                <li>🛑 Take regular breaks on long routes.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="right-panel">
+        <div class="card">
+          <h3>📊 Analytics</h3>
+          <canvas id="adminAnalyticsChart" style="height:200px;width:100%;background:#e0f7fa;border-radius:8px;"></canvas>
+          <ul style="padding-left:18px;margin-top:10px;">
+            <li>⏰ Peak Usage: 8:00-9:00 AM</li>
+            <li>🗺️ Most Active Route: Route B</li>
+            <li>⚠️ Incidents This Week: 1</li>
+          </ul>
+        </div>
+
+        <div style="height:18px;"></div>
+        <div class="card">
+          <h3>📋 Quick Stats</h3>
+          <ul style="padding-left:18px;">
+            <li>🚌 Buses Active: 4</li>
+            <li>👨‍✈️ Drivers Online: 3</li>
+            <li>🧑‍🤝‍🧑 Passengers Today: 120</li>
+            <li>⚠️ Incidents: 0</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+  // ====== NOTIFICATION SYSTEM ======
+  let notifications = [
+    {id:1, text:'Bus 101 deviated from route!', time:'2 min ago', read:false},
+    {id:2, text:'Driver B went offline.', time:'5 min ago', read:false},
+    {id:3, text:'Incident reported on Route C.', time:'12 min ago', read:false}
+  ];
+  function renderNotifications() {
+    const notifList = document.getElementById('notifList');
+    const badge = document.getElementById('notifBadge');
+    const markAllBtn = document.getElementById('markAllReadBtn');
+    notifList.innerHTML = '';
+    let unread = 0;
+    notifications.forEach(n => {
+      const li = document.createElement('li');
+      li.style.padding = '7px 0 7px 0';
+      li.style.borderBottom = '1px solid #e0e0e0';
+      li.style.display = 'flex';
+      li.style.justifyContent = 'space-between';
+      li.style.alignItems = 'center';
+      li.innerHTML = `<span style="${n.read ? 'opacity:0.6;' : 'font-weight:600;'}">${n.text}<br><span style='font-size:0.93rem;color:#888;'>${n.time}</span></span>` +
+        (!n.read ? `<button onclick="markNotifRead(${n.id})" style="background:#1e3a8a;color:#fff;border:none;padding:2px 8px;border-radius:6px;font-size:0.95rem;cursor:pointer;">Mark read</button>` : '');
+      notifList.appendChild(li);
+      if (!n.read) unread++;
+    });
+    if (unread > 0) {
+      badge.textContent = unread;
+      badge.style.display = 'inline-block';
+      markAllBtn.style.display = 'block';
+    } else {
+      badge.style.display = 'none';
+      markAllBtn.style.display = 'none';
+      if (notifications.length === 0) {
+        notifList.innerHTML = '<li style="color:#888;">No notifications</li>';
+      }
+    }
+  }
+  function markNotifRead(id) {
+    notifications = notifications.map(n => n.id === id ? {...n, read:true} : n);
+    renderNotifications();
+  }
+  document.addEventListener('DOMContentLoaded', function() {
+    renderNotifications();
+    document.getElementById('markAllReadBtn').onclick = function() {
+      notifications = notifications.map(n => ({...n, read:true}));
+      renderNotifications();
+    };
+    // Chart.js Analytics Chart
+    const ctx = document.getElementById('adminAnalyticsChart').getContext('2d');
+    new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+        datasets: [
+          {
+            label: 'Passengers',
+            data: [110, 140, 120, 160, 180, 200, 170],
+            backgroundColor: 'rgba(30, 58, 138, 0.7)'
+          },
+          {
+            label: 'Incidents',
+            data: [0, 1, 0, 0, 1, 0, 0],
+            backgroundColor: 'rgba(217, 4, 41, 0.6)'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { display: true, position: 'top' },
+          title: { display: false }
+        },
+        scales: {
+          y: { beginAtZero: true }
+        }
+      }
+    });
+  });
+  // Enhanced Profile slide-in panel logic
+  const profileBtn = document.getElementById('profileBtn');
+  let profilePanel = null;
+  profileBtn.addEventListener('click', function(e) {
+    e.stopPropagation();
+    if (!profilePanel) {
+      profilePanel = document.createElement('div');
+      profilePanel.id = 'profilePanel';
+      profilePanel.style.position = 'fixed';
+      profilePanel.style.top = '0';
+      profilePanel.style.right = '0';
+      profilePanel.style.height = '100vh';
+      profilePanel.style.width = 'min(350px, 95vw)';
+      profilePanel.style.maxWidth = '100vw';
+      profilePanel.style.overflowY = 'auto';
+      profilePanel.style.background = 'linear-gradient(135deg, #e0f7fa 0%, #b2ebf2 60%, #00b4d8 100%)';
+      profilePanel.style.borderLeft = '3.5px solid #0077b6';
+      profilePanel.style.boxShadow = '-8px 0 32px rgba(0,0,0,0.18)';
+      profilePanel.style.zIndex = '10010';
+      profilePanel.style.padding = '44px 32px 28px 32px';
+      profilePanel.style.transition = 'transform 0.38s cubic-bezier(.4,1.6,.4,1), opacity 0.22s';
+      profilePanel.style.transform = 'translateX(100%)';
+      profilePanel.style.opacity = '0';
+      profilePanel.style.display = 'flex';
+      profilePanel.style.flexDirection = 'column';
+      profilePanel.style.alignItems = 'center';
+      profilePanel.innerHTML = `
+        <div style="width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,#00b4d8 60%,#0077b6 100%);display:flex;align-items:center;justify-content:center;margin-bottom:18px;box-shadow:0 2px 12px rgba(0,0,0,0.10);">
+          <span style="font-size:3.2rem;color:#fff;">👤</span>
+        </div>
+        <h2 style="color:#004080;margin:0 0 18px 0;font-weight:700;letter-spacing:1px;">Your Profile</h2>
+      `;
+      // Show valid user details from localStorage
+      const user = JSON.parse(localStorage.getItem('currentUser') || 'null');
+      if (user) {
+        profilePanel.innerHTML += `
+          <div style="margin-bottom:14px;font-size:1.13rem;"><b>Username:</b> <span id="profileUsername">${user.username}</span></div>
+          <div style="margin-bottom:14px;font-size:1.13rem;"><b>Password:</b> <span id="profilePassword">${user.password}</span></div>
+          <div style="margin-bottom:22px;font-size:1.13rem;"><b>Role:</b> <span id="profileRole">${user.role}</span></div>
+        `;
+      } else {
+        profilePanel.innerHTML += `<div style=\"color:#d90429;\">User not found.</div>`;
+      }
+      // Add close button (with hover/active effect)
+      profilePanel.innerHTML += `<button id=\"closeProfilePanel\" style=\"position:absolute;top:16px;right:22px;font-size:2.1rem;background:none;border:none;color:#004080;cursor:pointer;transition:color 0.18s;\" onmouseover=\"this.style.color='#d90429'\" onmouseout=\"this.style.color='#004080'\">&times;</button>`;
+      // Add a subtle divider
+      profilePanel.innerHTML += `<hr style=\"width:80%;border:0;border-top:1.5px solid #b2ebf2;margin:18px 0 10px 0;\">`;
+      // Add a fun tip or greeting
+      profilePanel.innerHTML += `<div style=\"font-size:1.01rem;color:#0077b6;text-align:center;opacity:0.85;\">Welcome, <b>${user ? user.username : ''}</b>!<br>Manage with SmallCity Transit ⚙️</div>`;
+      document.body.appendChild(profilePanel);
+      setTimeout(function() {
+        profilePanel.style.transform = 'translateX(0)';
+        profilePanel.style.opacity = '1';
+      }, 10);
+      // Close on close button
+      document.getElementById('closeProfilePanel').onclick = function() {
+        profilePanel.style.transform = 'translateX(100%)';
+        profilePanel.style.opacity = '0';
+        setTimeout(function() {
+          if (profilePanel) {
+            document.body.removeChild(profilePanel);
+            profilePanel = null;
+          }
+        }, 400);
+      };
+      // Close on click outside (anywhere on document)
+      setTimeout(function() {
+        document.addEventListener('mousedown', closeProfileOnOutside);
+      }, 0);
+      function closeProfileOnOutside(e) {
+        if (profilePanel && !profilePanel.contains(e.target) && e.target !== profileBtn) {
+          profilePanel.style.transform = 'translateX(100%)';
+          profilePanel.style.opacity = '0';
+          setTimeout(function() {
+            if (profilePanel) {
+              document.body.removeChild(profilePanel);
+              profilePanel = null;
+            }
+          }, 400);
+          document.removeEventListener('mousedown', closeProfileOnOutside);
+        }
+      }
+    }
+  });
+      // (Removed duplicate IIFE and script injection)
+
+    window.googleTranslateElementInit = function() {
+      new window.google.translate.TranslateElement({pageLanguage: 'en', includedLanguages: 'en,hi,pa', layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE, autoDisplay: false}, 'google_translate_element');
+      // Set initial language from localStorage
+      var lang = localStorage.getItem('selectedLang') || 'en';
+      if (lang !== 'en') {
+        setTimeout(function() {
+          var select = document.querySelector('.goog-te-combo');
+          if (select) {
+            select.value = lang;
+            select.dispatchEvent(new Event('change'));
+          }
+        }, 800);
+      }
+      document.getElementById('langSelect').value = lang;
+    };
+
+    // On page load, auto-translate to language in localStorage
+    (function() {
+      var gtDiv = document.createElement('div');
+      gtDiv.id = 'google_translate_element';
+      gtDiv.style.display = 'none';
+      document.body.appendChild(gtDiv);
+      var gt = document.createElement('script');
+      gt.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      document.body.appendChild(gt);
+    })();
+
+    window.googleTranslateElementInit = function() {
+      new window.google.translate.TranslateElement({pageLanguage: 'en', includedLanguages: 'en,hi,pa', layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE, autoDisplay: false}, 'google_translate_element');
+      var lang = localStorage.getItem('selectedLang') || 'en';
+      if (lang !== 'en') {
+        setTimeout(function() {
+          var select = document.querySelector('.goog-te-combo');
+          if (select) {
+            select.value = lang;
+            select.dispatchEvent(new Event('change'));
+          }
+        }, 800);
+      }
+    };
+    function toggleNotif() {
+      const notif = document.getElementById("notifDropdown");
+      if (notif.style.display === "block") {
+        notif.style.display = "none";
+        document.removeEventListener('mousedown', closeNotifOnOutside);
+      } else {
+        renderNotifications();
+        notif.style.display = "block";
+        notif.style.zIndex = 9999;
+        notif.style.position = "fixed";
+        notif.style.top = "70px";
+        notif.style.right = "40px";
+        notif.style.background = "#fff";
+        notif.style.border = "1px solid #004080";
+        notif.style.padding = "14px 18px";
+        notif.style.borderRadius = "10px";
+        notif.style.width = "240px";
+        notif.style.boxShadow = "0px 4px 16px rgba(0,0,0,0.25)";
+        setTimeout(function() {
+          document.addEventListener('mousedown', closeNotifOnOutside);
+        }, 0);
+      }
+      function closeNotifOnOutside(e) {
+        const notifIcon = document.getElementById('notifIcon');
+        if (notif.style.display === "block" && !notif.contains(e.target) && e.target !== notifIcon) {
+          notif.style.display = "none";
+          document.removeEventListener('mousedown', closeNotifOnOutside);
+        }
+      }
+    }
+    function assignRoute() {
+      const bus = document.getElementById("assignBus").value;
+      const route = document.getElementById("assignRoute").value;
+      alert(bus + " assigned to " + route);
+    }
+    function searchBus(query) {
+      const list = document.querySelectorAll("#fleetList li");
+      list.forEach(item => {
+        item.style.display = item.textContent.toLowerCase().includes(query.toLowerCase()) ? "block" : "none";
+      });
+    }
+    function switchLang(lang) {
+      const text = document.getElementById("langText");
+      text.textContent = lang === "hi" ? "स्वागत है Admin!" : "Welcome Admin!";
+    }
+    function logout() {
+      // Confirmation popup like driver/passenger
+      if (confirm("Are you sure you want to logout?")) {
+        showPopup("Logged out!");
+        setTimeout(function() {
+          window.location.href = "index.html";
+        }, 1200);
+      }
+    }
+    // Popup notification function (like driver/passenger)
+    function showPopup(message) {
+      let popup = document.createElement('div');
+      popup.textContent = message;
+      popup.style.position = 'fixed';
+      popup.style.bottom = '40px';
+      popup.style.left = '50%';
+      popup.style.transform = 'translateX(-50%)';
+      popup.style.background = 'rgba(0,0,0,0.85)';
+      popup.style.color = '#fff';
+      popup.style.padding = '1rem 2rem';
+      popup.style.borderRadius = '1rem';
+      popup.style.fontSize = '1.1rem';
+      popup.style.zIndex = '9999';
+      popup.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+      document.body.appendChild(popup);
+      setTimeout(() => { popup.remove(); }, 1500);
+    }
+  </script>
+</body>
+</html>

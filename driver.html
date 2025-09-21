@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Leaflet CSS for live map -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driver Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="theme-passenger">
+  <!-- Top Navbar -->
+  <header class="navbar" style="display: flex; align-items: center; justify-content: space-between; width: 100vw; left: 50%; right: 50%; position: relative; margin-left: -50vw; margin-right: -50vw; padding: 10px 20px; background-color: #004080; color: white;">
+  <h2 id="dashboardHeading" style="flex: 1; text-align: center; margin: 0; padding: 1rem 0; font-size: 2.2rem; letter-spacing: 1px; cursor: pointer;" title="Click to change theme">🚌 Driver Dashboard</h2>
+  <div class="nav-right">
+  <div id="notifIcon" onclick="toggleNotif()" title="Notifications">🔔</div>
+  <button id="profileBtn" style="margin-right:8px;padding:7px 18px;border-radius:7px;font-size:1.08rem;background:#fff;color:#004080;border:1.5px solid #004080;cursor:pointer;" onclick="showPopup('Profile panel opened')">👤 Profile</button>
+  <button onclick="logout(); showPopup('Logged out!')" title="Logout">Logout</button>
+    </div>
+  </header>
+
+  <script>
+  // Enhanced Profile slide-in panel logic
+  const profileBtn = document.getElementById('profileBtn');
+  let profilePanel = null;
+  profileBtn.addEventListener('click', function() {
+    if (!profilePanel) {
+      profilePanel = document.createElement('div');
+      profilePanel.id = 'profilePanel';
+      profilePanel.style.position = 'fixed';
+      profilePanel.style.top = '0';
+      profilePanel.style.right = '0';
+      profilePanel.style.height = '100vh';
+      profilePanel.style.width = 'min(350px, 95vw)';
+      profilePanel.style.maxWidth = '100vw';
+      profilePanel.style.overflowY = 'auto';
+      profilePanel.style.background = 'linear-gradient(135deg, #e0f7fa 0%, #b2ebf2 60%, #00b4d8 100%)';
+      profilePanel.style.borderLeft = '3.5px solid #0077b6';
+      profilePanel.style.boxShadow = '-8px 0 32px rgba(0,0,0,0.18)';
+      profilePanel.style.zIndex = '10010';
+      profilePanel.style.padding = '44px 32px 28px 32px';
+      profilePanel.style.transition = 'transform 0.38s cubic-bezier(.4,1.6,.4,1), opacity 0.22s';
+      profilePanel.style.transform = 'translateX(100%)';
+      profilePanel.style.opacity = '0';
+      profilePanel.style.display = 'flex';
+      profilePanel.style.flexDirection = 'column';
+      profilePanel.style.alignItems = 'center';
+      profilePanel.innerHTML = `
+        <div style=\"width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,#00b4d8 60%,#0077b6 100%);display:flex;align-items:center;justify-content:center;margin-bottom:18px;box-shadow:0 2px 12px rgba(0,0,0,0.10);\">
+          <span style=\"font-size:3.2rem;color:#fff;\">👤</span>
+        </div>
+        <h2 style=\"color:#004080;margin:0 0 18px 0;font-weight:700;letter-spacing:1px;\">Your Profile</h2>
+      `;
+      // Get user details
+      const user = JSON.parse(localStorage.getItem('currentUser') || 'null');
+      if (user) {
+        profilePanel.innerHTML += `
+          <div style=\"margin-bottom:14px;font-size:1.13rem;\"><b>Username:</b> <span id=\"profileUsername\">${user.username}</span></div>
+          <div style=\"margin-bottom:14px;font-size:1.13rem;\"><b>Password:</b> <span id=\"profilePassword\">${user.password}</span></div>
+          <div style=\"margin-bottom:22px;font-size:1.13rem;\"><b>Role:</b> <span id=\"profileRole\">${user.role}</span></div>
+        `;
+      } else {
+        profilePanel.innerHTML += `<div style=\"color:#d90429;\">User not found.</div>`;
+      }
+      // Add close button (with hover/active effect)
+      profilePanel.innerHTML += `<button id=\"closeProfilePanel\" style=\"position:absolute;top:16px;right:22px;font-size:2.1rem;background:none;border:none;color:#004080;cursor:pointer;transition:color 0.18s;\" onmouseover=\"this.style.color='#d90429'\" onmouseout=\"this.style.color='#004080'\">&times;</button>`;
+      // Add a subtle divider
+      profilePanel.innerHTML += `<hr style=\"width:80%;border:0;border-top:1.5px solid #b2ebf2;margin:18px 0 10px 0;\">`;
+      // Add a fun tip or greeting
+      profilePanel.innerHTML += `<div style=\"font-size:1.01rem;color:#0077b6;text-align:center;opacity:0.85;\">Welcome, <b>${user ? user.username : ''}</b>!<br>Drive safe with SmallCity Transit 🚌</div>`;
+      document.body.appendChild(profilePanel);
+      // Animate in
+      setTimeout(() => {
+        profilePanel.style.transform = 'translateX(0)';
+        profilePanel.style.opacity = '1';
+      }, 10);
+      // Close on close button
+      document.getElementById('closeProfilePanel').onclick = function() {
+        profilePanel.style.transform = 'translateX(100%)';
+        profilePanel.style.opacity = '0';
+        setTimeout(() => {
+          if (profilePanel) { profilePanel.remove(); profilePanel = null; }
+        }, 380);
+      };
+    } else {
+      // Animate out and remove
+      profilePanel.style.transform = 'translateX(100%)';
+      profilePanel.style.opacity = '0';
+      setTimeout(() => {
+        if (profilePanel) { profilePanel.remove(); profilePanel = null; }
+      }, 380);
+    }
+  });
+  </script>
+
+  <!-- Notifications -->
+  <div id="notifDropdown" class="notif-dropdown" style="display:none;">No new notifications</div>
+
+  <main class="dashboard-layout" style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; padding: 20px;">
+    <!-- Left Panel: Trip & Status + Live Map -->
+    <section class="left-panel" style="background: white; padding: 15px; border-radius: 10px; box-shadow: 0px 2px 6px rgba(0,0,0,0.1);">
+      <h3>🗺️ Route & Status</h3>
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+        <label for="routeSelect"><b>Route:</b></label>
+        <select id="routeSelect">
+          <option value="A1">A1</option>
+          <option value="B2">B2</option>
+          <option value="C3">C3</option>
+        </select>
+      </div>
+      <!-- Live Map -->
+  <div id="driverMap" style="height: 300px; width: 100%; border-radius: 10px; margin-bottom: 15px;"></div>
+      <!-- Trip Progress Bar -->
+      <div style="margin: 12px 0 18px 0;">
+        <label style="font-weight: bold;">Trip Progress:</label>
+        <div style="background: #e0e0e0; border-radius: 8px; height: 18px; width: 100%; overflow: hidden;">
+          <div id="tripProgressBar" style="background: linear-gradient(90deg,#2196f3 60%,#00b4d8 100%); height: 100%; width: 0%; border-radius: 8px; transition: width 0.7s;"></div>
+        </div>
+        <span id="tripProgressText" style="font-size: 1.01rem; color: #1976d2; font-weight: 500; margin-left: 4px;">0%</span>
+      </div>
+      <div class="status-details" style="display: flex; flex-wrap: wrap; gap: 15px;">
+        <span title="Current Speed">🚦 Speed: <span id="speed">0 km/h</span></span>
+        <span title="Fuel Level">⛽ Fuel: <span id="fuel">80%</span></span>
+        <span title="Passenger Count">👥 Passengers: <span id="passengers">0</span></span>
+        <span title="Weather Info">🌤 Weather: <span id="weather">Clear, 30°C</span></span>
+      </div>
+      <div class="offline-support" style="margin-top: 10px;"><span>📶</span> <span id="offlineStatus">Online</span></div>
+    </section>
+
+    <!-- Right Panel: Analytics & Feedback -->
+    <section class="right-panel" style="background: white; padding: 15px; border-radius: 10px; box-shadow: 0px 2px 6px rgba(0,0,0,0.1);">
+      <!-- Chat Modal -->
+      <div id="chatModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.25); z-index:20000; align-items:center; justify-content:center;">
+        <div id="chatPanel" style="position:fixed; top:0; right:0; height:100vh; width:350px; max-width:95vw; background:#fff; border-left:3.5px solid #1976d2; box-shadow:-8px 0 32px rgba(0,0,0,0.18); z-index:20001; display:flex; flex-direction:column; transform:translateX(100%); opacity:0; transition:transform 0.38s cubic-bezier(.4,1.6,.4,1), opacity 0.22s;">
+          <div style="background:#1976d2; color:#fff; padding:18px 22px 14px 22px; border-radius:0 0 0 0; display:flex; align-items:center; justify-content:space-between;">
+            <span style="font-size:1.2rem; font-weight:600;">💬 Driver Chat</span>
+            <button id="closeChatModal" style="background:none; border:none; color:#fff; font-size:1.7rem; cursor:pointer;">&times;</button>
+          </div>
+          <div id="chatMessages" style="flex:1; min-height:120px; max-height:calc(100vh - 140px); overflow-y:auto; padding:14px; background:#f5faff;"></div>
+          <div style="display:flex; border-top:1px solid #e0e0e0;">
+            <input id="chatInput" type="text" placeholder="Type a message..." style="flex:1; border:none; padding:12px; font-size:1rem; border-radius:0 0 0 0; outline:none;">
+            <button id="sendChatBtn" style="background:#1976d2; color:#fff; border:none; padding:0 18px; font-size:1.2rem; border-radius:0 0 0 0; cursor:pointer;">➤</button>
+          </div>
+        </div>
+      </div>
+      <h3>📊 Trip Analytics</h3>
+      <div class="analytics-details" style="margin-bottom: 20px;">
+        <div><span>🛣</span> Distance: <span id="distance">0 km</span></div>
+        <div><span>⏱</span> Duration: <span id="tripTime">0 mins</span></div>
+        <div><span>💰</span> Earnings: <span id="earnings">₹0</span></div>
+      </div>
+
+      <!-- Trip Controls Section (moved here) -->
+      <div class="info-card" style="margin-bottom: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; background: #fafafa;">
+        <h4>📝 Trip Controls</h4>
+        <div class="trip-btns" style="display: flex; flex-wrap: wrap; gap: 10px;">
+          <button onclick="showPopup('Trip started!'); startTrip();" title="Start Trip">▶ Start Trip</button>
+          <button onclick="showPopup('Trip ended!'); endTrip();" title="End Trip">⏹ End Trip</button>
+          <button onclick="showPopup('Delay reported!'); markDelay();" title="Mark Delay">⚠ Delay</button>
+          <button onclick="showPopup('Emergency alert sent!'); sendEmergency();" title="Send Emergency Alert">🚨 Emergency</button>
+          <button onclick="showPopup('Breakdown reported!'); reportBreakdown();" title="Report Breakdown">🔧 Breakdown</button>
+          <button id="toggleGpsBtn" class="mini-btn" onclick="showPopup('GPS toggled!'); toggleGPS();" title="Toggle GPS">GPS Off</button>
+        </div>
+      </div>
+
+      <!-- Communication Section (moved here) -->
+      <div class="info-card" style="margin-bottom: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; background: #fafafa;">
+        <h4>📞 Communication</h4>
+        <div class="comm-btns" style="display: flex; gap: 10px;">
+          <button onclick="contactControl(); showPopup('Calling control center...')" title="Call Control Center">📡 Call Control</button>
+          <button onclick="openChat(); showPopup('Chat window opened')" title="Open Chat">💬 Chat</button>
+        </div>
+      </div>
+
+      <!-- Feedback Section -->
+      <div class="info-card" style="margin-bottom: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; background: #fafafa;">
+        <h4>� Passenger Feedback</h4>
+        <ul id="feedbackList" style="max-height: 100px; overflow-y: auto; margin-bottom: 10px;"></ul>
+      </div>
+
+      <!-- Notes Section -->
+      <div class="info-card" style="margin-bottom: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 8px; background: #fafafa;">
+        <h4>📝 My Notes</h4>
+        <textarea id="driverNotes" rows="3" placeholder="Add notes..." style="width: 100%;"></textarea>
+  <button onclick="saveNotes(); showPopup('Notes saved!')" style="margin-top: 8px;">💾 Save Notes</button>
+        <span id="notesMsg"></span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+  <!-- Leaflet JS for live map -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    // Live Map and Trip Progress Logic
+    document.addEventListener('DOMContentLoaded', function() {
+      // Initialize map
+  var map = L.map('driverMap', { zoomControl: false }).setView([17.385, 78.4867], 13); // Hyderabad as example
+  L.control.zoom({ position: 'topright' }).addTo(map);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '© OpenStreetMap'
+      }).addTo(map);
+      // Mock bus marker
+      var busMarker = L.marker([17.385, 78.4867], {title: 'Your Bus'}).addTo(map);
+      busMarker.bindPopup('🚌 Your Bus').openPopup();
+      // Mock route polyline
+      var routeCoords = [
+        [17.385, 78.4867],
+        [17.39, 78.49],
+        [17.395, 78.495],
+        [17.40, 78.50]
+      ];
+      var routeLine = L.polyline(routeCoords, {color: '#2196f3', weight: 5, opacity: 0.7}).addTo(map);
+      // Trip progress simulation
+      let progress = 0;
+      function updateTripProgress(val) {
+        document.getElementById('tripProgressBar').style.width = val + '%';
+        document.getElementById('tripProgressText').innerText = val + '%';
+      }
+      // Animate progress for demo (slower)
+      setInterval(function() {
+        if (progress < 100) {
+          progress += 1;
+          updateTripProgress(progress);
+          // Move marker along route
+          var idx = Math.floor((progress/100) * (routeCoords.length-1));
+          var next = routeCoords[idx];
+          busMarker.setLatLng(next);
+        }
+      }, 1500);
+
+      // Chat modal logic
+      window.openChat = function() {
+        var modal = document.getElementById('chatModal');
+        var panel = document.getElementById('chatPanel');
+        modal.style.display = 'block';
+        setTimeout(function() {
+          panel.style.transform = 'translateX(0)';
+          panel.style.opacity = '1';
+          document.getElementById('chatInput').focus();
+        }, 10);
+      };
+      document.getElementById('closeChatModal').onclick = function() {
+        var modal = document.getElementById('chatModal');
+        var panel = document.getElementById('chatPanel');
+        panel.style.transform = 'translateX(100%)';
+        panel.style.opacity = '0';
+        setTimeout(function() {
+          modal.style.display = 'none';
+        }, 380);
+      };
+      document.getElementById('sendChatBtn').onclick = sendChatMessage;
+      document.getElementById('chatInput').addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') sendChatMessage();
+      });
+      function sendChatMessage() {
+        var input = document.getElementById('chatInput');
+        var msg = input.value.trim();
+        if (!msg) return;
+        var chatMessages = document.getElementById('chatMessages');
+        var div = document.createElement('div');
+        div.style.margin = '6px 0';
+        div.style.textAlign = 'right';
+        div.innerHTML = '<span style="background:#1976d2;color:#fff;padding:7px 14px;border-radius:14px 14px 2px 14px;display:inline-block;max-width:80%;word-break:break-word;">' + msg + '</span>';
+        chatMessages.appendChild(div);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        input.value = '';
+
+        // Smart assistant responses
+        setTimeout(function() {
+          var botDiv = document.createElement('div');
+          botDiv.style.margin = '6px 0';
+          botDiv.style.textAlign = 'left';
+          botDiv.innerHTML = '<span style="background:#e0e0e0;color:#222;padding:7px 14px;border-radius:14px 14px 14px 2px;display:inline-block;max-width:80%;word-break:break-word;">' + getChatbotReply(msg) + '</span>';
+          chatMessages.appendChild(botDiv);
+          chatMessages.scrollTop = chatMessages.scrollHeight;
+        }, 500);
+      }
+
+      function getChatbotReply(msg) {
+        msg = msg.toLowerCase();
+        if (msg === 'hi' || msg === 'hello') {
+          return 'Hi! This is SmartCity Transit chat assistant. How can I help you?';
+        }
+        if (msg.includes('frequent') || msg.includes('faq')) {
+          return 'Here are some frequent questions I can answer:\n- How do I start/end a trip?\n- How do I report an issue?\n- How do I contact control?';
+        }
+        if (msg.includes('start trip')) {
+          return 'To start a trip, click the Start Trip button in the Trip Controls section.';
+        }
+        if (msg.includes('end trip')) {
+          return 'To end a trip, click the End Trip button in the Trip Controls section.';
+        }
+        if (msg.includes('report') || msg.includes('issue')) {
+          return 'To report an issue, use the Report Breakdown or Emergency buttons in Trip Controls.';
+        }
+        if (msg.includes('contact') || msg.includes('call')) {
+          return 'To contact the control center, click the Call Control button in the Communication section.';
+        }
+        return 'I am here to help! Please ask your question.';
+      }
+      // Close chat modal on outside click
+      document.getElementById('chatModal').addEventListener('mousedown', function(e) {
+        var panel = document.getElementById('chatPanel');
+        if (e.target === this) {
+          panel.style.transform = 'translateX(100%)';
+          panel.style.opacity = '0';
+          setTimeout(() => { this.style.display = 'none'; }, 380);
+        }
+      });
+    });
+  </script>
+    <div>� Vehicle: <b>AP-09-1234</b> | Current Route: <span id="currentRoute">None</span></div>
+    <div>
+      🌐 Language:
+      <button onclick="switchLang('en')">English</button>
+      <button onclick="switchLang('hi')">हिन्दी</button>
+      <span id="langText">Hello Driver!</span>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+  <script>
+    // Language select logic using Google Translate API
+    (function() {
+      var gtDiv = document.createElement('div');
+      gtDiv.id = 'google_translate_element';
+      gtDiv.style.display = 'none';
+      document.body.appendChild(gtDiv);
+      var gt = document.createElement('script');
+      gt.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      document.body.appendChild(gt);
+    })();
+
+    window.googleTranslateElementInit = function() {
+      new window.google.translate.TranslateElement({pageLanguage: 'en', includedLanguages: 'en,hi,pa', layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE, autoDisplay: false}, 'google_translate_element');
+      // Set initial language from localStorage
+      var lang = localStorage.getItem('selectedLang') || 'en';
+      if (lang !== 'en') {
+        setTimeout(function() {
+          var select = document.querySelector('.goog-te-combo');
+          if (select) {
+            select.value = lang;
+            select.dispatchEvent(new Event('change'));
+          }
+        }, 800);
+      }
+      document.getElementById('langSelect').value = lang;
+    };
+
+    // On page load, auto-translate to language in localStorage
+    (function() {
+      var gtDiv = document.createElement('div');
+      gtDiv.id = 'google_translate_element';
+      gtDiv.style.display = 'none';
+      document.body.appendChild(gtDiv);
+      var gt = document.createElement('script');
+      gt.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      document.body.appendChild(gt);
+    })();
+
+    window.googleTranslateElementInit = function() {
+      new window.google.translate.TranslateElement({pageLanguage: 'en', includedLanguages: 'en,hi,pa', layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE, autoDisplay: false}, 'google_translate_element');
+      var lang = localStorage.getItem('selectedLang') || 'en';
+      if (lang !== 'en') {
+        setTimeout(function() {
+          var select = document.querySelector('.goog-te-combo');
+          if (select) {
+            select.value = lang;
+            select.dispatchEvent(new Event('change'));
+          }
+        }, 800);
+      }
+    };
+    document.addEventListener("DOMContentLoaded", () => {
+      // Notification bell toggles dropdown (like passenger page)
+      function toggleNotif() {
+        const dropdown = document.getElementById('notifDropdown');
+        if (dropdown.style.display === 'block') {
+          dropdown.style.display = 'none';
+        } else {
+          dropdown.innerHTML = '<b>🔔 Notifications</b><ul style="margin:10px 0 0 0; padding:0; list-style:none;"><li>No new notifications</li></ul>';
+          dropdown.style.display = 'block';
+          dropdown.style.zIndex = 9999;
+          dropdown.style.position = 'fixed';
+          dropdown.style.top = '70px';
+          dropdown.style.right = '40px';
+          dropdown.style.background = '#fff';
+          dropdown.style.border = '1px solid #004080';
+          dropdown.style.padding = '14px 18px';
+          dropdown.style.borderRadius = '10px';
+          dropdown.style.width = '240px';
+          dropdown.style.boxShadow = '0px 4px 16px rgba(0,0,0,0.25)';
+        }
+      }
+      window.toggleNotif = toggleNotif;
+    // Add notification dropdown CSS if missing
+    const notifDropdown = document.getElementById('notifDropdown');
+    if (notifDropdown && !notifDropdown.style.position) {
+      notifDropdown.style.position = 'fixed';
+      notifDropdown.style.top = '70px';
+      notifDropdown.style.right = '40px';
+      notifDropdown.style.background = '#fff';
+      notifDropdown.style.border = '1px solid #004080';
+      notifDropdown.style.padding = '14px 18px';
+      notifDropdown.style.borderRadius = '10px';
+      notifDropdown.style.width = '240px';
+      notifDropdown.style.boxShadow = '0px 4px 16px rgba(0,0,0,0.25)';
+      notifDropdown.style.zIndex = '9999';
+      notifDropdown.style.fontSize = '1.08rem';
+      notifDropdown.style.color = '#222';
+    }
+      initDriverFeatures();
+
+      // GPS Toggle Button Logic
+      let gpsOn = false;
+      const gpsBtn = document.getElementById('toggleGpsBtn');
+      const gpsStatus = document.getElementById('gpsStatus');
+      if (gpsBtn && gpsStatus) {
+        gpsBtn.addEventListener('click', function(e) {
+          e.preventDefault();
+          gpsOn = !gpsOn;
+          gpsBtn.textContent = gpsOn ? 'GPS On' : 'GPS Off';
+          gpsStatus.textContent = gpsOn ? '📡 GPS On' : '📡 GPS Off';
+          gpsStatus.style.color = gpsOn ? 'green' : '';
+        });
+      }
+
+      // Feedback save
+      window.saveNotes = function() {
+        var notes = document.getElementById('driverNotes').value;
+        localStorage.setItem('driverNotes', notes);
+        var msg = document.getElementById('notesMsg');
+        msg.textContent = 'Notes saved!';
+        showPopup('Notes saved!');
+        setTimeout(() => { msg.textContent = ''; }, 1500);
+      };
+      // Popup notification function
+      window.showPopup = function(message) {
+        let popup = document.createElement('div');
+        popup.textContent = message;
+        popup.style.position = 'fixed';
+        popup.style.bottom = '40px';
+        popup.style.left = '50%';
+        popup.style.transform = 'translateX(-50%)';
+        popup.style.background = 'rgba(0,0,0,0.85)';
+        popup.style.color = '#fff';
+        popup.style.padding = '1rem 2rem';
+        popup.style.borderRadius = '1rem';
+        popup.style.fontSize = '1.1rem';
+        popup.style.zIndex = '9999';
+        popup.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+        document.body.appendChild(popup);
+        setTimeout(() => { popup.remove(); }, 1500);
+      }
+      // Restore notes if any
+      var saved = localStorage.getItem('driverNotes');
+      if (saved) document.getElementById('driverNotes').value = saved;
+
+      // Load feedback (mocked for now)
+      const feedbackList = document.getElementById('feedbackList');
+      if (feedbackList) {
+        // Example feedbacks, replace with real data as needed
+        const feedbacks = [
+          'Bus was clean and on time!',
+          'Driver was very helpful.',
+          'Smooth ride, thank you!',
+          'Could improve air conditioning.'
+        ];
+        feedbackList.innerHTML = '';
+        feedbacks.forEach(fb => {
+          const li = document.createElement('li');
+          li.textContent = fb;
+          feedbackList.appendChild(li);
+        });
+      }
+
+      // Make header span full width and toggle theme on click
+      var heading = document.getElementById('dashboardHeading');
+      if (heading) {
+        heading.addEventListener('click', function() {
+          if (typeof toggleTheme === 'function') toggleTheme();
+        });
+      }
+    });
+  </script>
+</body>
+</html>

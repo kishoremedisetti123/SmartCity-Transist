@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    // Google Translate loader and language persistence
+    function loadGoogleTranslate() {
+      if (!document.getElementById('google_translate_element')) {
+        var gtDiv = document.createElement('div');
+        gtDiv.id = 'google_translate_element';
+        gtDiv.style.display = 'none';
+        document.body.appendChild(gtDiv);
+        var gt = document.createElement('script');
+        gt.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+        document.body.appendChild(gt);
+      }
+    }
+    function setLanguage(lang) {
+      localStorage.setItem('selectedLang', lang);
+      // If Google Translate is loaded, switch language
+      if (window.google && window.google.translate) {
+        var select = document.querySelector('.goog-te-combo');
+        if (select) {
+          select.value = lang;
+          select.dispatchEvent(new Event('change'));
+        }
+      }
+    }
+    function applySavedLanguage() {
+      var lang = localStorage.getItem('selectedLang') || 'en';
+      var select = document.getElementById('langSelect');
+      if (select) select.value = lang;
+      if (lang !== 'en') {
+        setTimeout(function() {
+          var gtSelect = document.querySelector('.goog-te-combo');
+          if (gtSelect) {
+            gtSelect.value = lang;
+            gtSelect.dispatchEvent(new Event('change'));
+          }
+        }, 800);
+      }
+    }
+    window.googleTranslateElementInit = function() {
+      new window.google.translate.TranslateElement({pageLanguage: 'en', includedLanguages: 'en,hi,pa', layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE, autoDisplay: false}, 'google_translate_element');
+      applySavedLanguage();
+    };
+    document.addEventListener('DOMContentLoaded', function() {
+      loadGoogleTranslate();
+      applySavedLanguage();
+      var langSelect = document.getElementById('langSelect');
+      if (langSelect) {
+        langSelect.addEventListener('change', function() {
+          setLanguage(this.value);
+          // Wait for Google Translate to load, then apply
+          setTimeout(applySavedLanguage, 500);
+        });
+      }
+    });
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmallCity Transit - Login</title>
+  <link rel="stylesheet" href="style.css"> <!-- ✅ Correct CSS link -->
+</head>
+<body style="margin:0; padding:0; min-height:100vh; background: linear-gradient(90deg, #e0f2fe 50%, #fff 50%);">
+  <div style="position:fixed;top:18px;right:32px;z-index:9999;">
+    <select id="langSelect" style="padding:7px 16px;border-radius:7px;font-size:1.08rem;">
+      <option value="en">English</option>
+      <option value="hi">हिन्दी (Hindi)</option>
+      <option value="pa">ਪੰਜਾਬੀ (Punjabi)</option>
+    </select>
+  </div>
+  <div style="display:flex; min-height:100vh;">
+    <!-- Left: Project Info & Visuals -->
+    <div style="flex:1; background: linear-gradient(135deg, #004080 60%, #00b4d8 100%); color:white; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:40px 20px; position:relative;">
+       <h1 style="font-size:2.2rem; margin-bottom:10px; letter-spacing:1px;">Welcome to SmallCity Transit</h1>
+      <p style="font-size:1.1rem; max-width:400px; margin-bottom:18px;">Your smart, real-time city bus tracking and management system. Track buses live, check fares, crowd levels, and save your favorite routes. Designed for passengers, drivers, and admins to make city travel easy and efficient.</p>
+      <div style="background:rgba(255,255,255,0.18); border-radius:14px; box-shadow:0 2px 12px rgba(0,0,0,0.07); padding:18px 22px 14px 22px; margin-bottom:20px; max-width:420px; width:100%;">
+        <ul style="text-align:left; font-size:1rem; line-height:1.7; margin:0; color:#00334d; font-weight:500;">
+          <li>🚌 Live bus locations & ETA</li>
+          <li>💸 Transparent fares & timings</li>
+          <li>👥 Crowd density info</li>
+          <li>⭐ Save your favorite routes</li>
+          <li>🔒 Secure login for all roles</li>
+        </ul>
+      </div>
+      <div style="position:absolute; bottom:30px; left:50%; transform:translateX(-50%); opacity:0.7; font-size:0.95rem;">&copy; 2025 SmallCity Transit</div>
+    </div>
+    <!-- Right: Login Form -->
+    <div style="flex:1; display:flex; align-items:center; justify-content:center; background:white;">
+      <div class="login-section" style="width:100%; max-width:370px; background:#f8f9fa; border-radius:18px; box-shadow:0 2px 16px rgba(0,0,0,0.08); padding:38px 32px;">
+        <h1 style="color:#004080; margin-bottom:8px;">SmallCity Transit</h1>
+        <p class="sub" style="color:#333; margin-bottom:18px;">Choose your role</p>
+        <form id="loginForm">
+          <input type="text" id="username" placeholder="Enter username" required style="width:100%; margin-bottom:12px;">
+          <input type="password" id="password" placeholder="Enter password" required style="width:100%; margin-bottom:12px;">
+          <select id="role" required style="width:100%; margin-bottom:18px;">
+            <option value="passenger">Passenger</option>
+            <option value="driver">Driver</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button type="submit" style="width:100%; background:#00b4d8; color:white; border:none; border-radius:6px; padding:10px 0; font-size:1.1rem; margin-bottom:10px;">Login</button>
+          <p style="margin:0; font-size:0.98rem;">New user? <a href="#" id="showRegister" style="color:#004080; text-decoration:underline; cursor:pointer;">Register here</a></p>
+        </form>
+        <p id="errorMsg" style="color:#d90429; margin-top:10px;"></p>
+        <div id="registerFormWrap" style="display:none;">
+          <h1 style="color:#004080; margin-bottom:8px;">Register</h1>
+          <p class="sub" style="color:#333; margin-bottom:18px;">Create your SmallCity Transit account</p>
+          <form id="registerForm">
+            <input type="text" id="regUsername" placeholder="Choose a username" required style="width:100%; margin-bottom:12px;">
+            <input type="password" id="regPassword" placeholder="Choose a password" required style="width:100%; margin-bottom:12px;">
+            <input type="password" id="regConfirmPassword" placeholder="Confirm password" required style="width:100%; margin-bottom:12px;">
+            <select id="regRole" required style="width:100%; margin-bottom:18px;">
+              <option value="passenger">Passenger</option>
+              <option value="driver">Driver</option>
+              <option value="admin">Admin</option>
+            </select>
+            <button type="submit" style="width:100%; background:#00b4d8; color:white; border:none; border-radius:6px; padding:10px 0; font-size:1.1rem; margin-bottom:10px;">Register</button>
+            <p style="margin:0; font-size:0.98rem;">Already have an account? <a href="#" id="showLogin" style="color:#004080; text-decoration:underline; cursor:pointer;">Login here</a></p>
+          </form>
+          <p id="registerMsg" style="color:#d90429; margin-top:10px;"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    // Profile modal logic
+    const profileBtn = document.getElementById('profileBtn');
+    let profileModal = null;
+    profileBtn.addEventListener('click', function() {
+      if (!profileModal) {
+        profileModal = document.createElement('div');
+        profileModal.id = 'profileModal';
+        profileModal.style.position = 'fixed';
+        profileModal.style.top = '0';
+        profileModal.style.left = '0';
+        profileModal.style.width = '100vw';
+        profileModal.style.height = '100vh';
+        profileModal.style.background = 'rgba(0,0,0,0.25)';
+        profileModal.style.display = 'flex';
+        profileModal.style.alignItems = 'center';
+        profileModal.style.justifyContent = 'center';
+        document.addEventListener('DOMContentLoaded', function() {
+          // Profile modal logic (only if profileBtn exists)
+          const profileBtn = document.getElementById('profileBtn');
+          if (profileBtn) {
+            let profileModal = null;
+            profileBtn.addEventListener('click', function() {
+              if (!profileModal) {
+                profileModal = document.createElement('div');
+                profileModal.id = 'profileModal';
+                profileModal.style.position = 'fixed';
+                profileModal.style.top = '0';
+                profileModal.style.left = '0';
+                // ...existing code for modal...
+              }
+            });
+          }
+
+          // Toggle between login and register forms
+          const loginForm = document.getElementById('loginForm');
+          const registerFormWrap = document.getElementById('registerFormWrap');
+          const showRegister = document.getElementById('showRegister');
+          if (showRegister) {
+            showRegister.addEventListener('click', function(e) {
+              e.preventDefault();
+              loginForm.style.display = 'none';
+              registerFormWrap.style.display = 'block';
+            });
+          }
+          document.addEventListener('click', function(e) {
+            if (e.target && e.target.id === 'showLogin') {
+              e.preventDefault();
+              registerFormWrap.style.display = 'none';
+              loginForm.style.display = 'block';
+            }
+          });
+
+          // Registration logic
+          const regForm = document.getElementById('registerForm');
+          if (regForm) {
+            regForm.addEventListener('submit', function(e) {
+              e.preventDefault();
+              var username = document.getElementById('regUsername').value.trim();
+              var password = document.getElementById('regPassword').value;
+              var confirmPassword = document.getElementById('regConfirmPassword').value;
+              var role = document.getElementById('regRole').value;
+              var msg = document.getElementById('registerMsg');
+              if (password !== confirmPassword) {
+                msg.textContent = "Passwords do not match.";
+                msg.style.color = "red";
+                return;
+              }
+              var users = JSON.parse(localStorage.getItem('users') || '[]');
+              var exists = users.some(function(u) { return u.username === username; });
+              if (exists) {
+                msg.textContent = "Username already exists.";
+                msg.style.color = "red";
+                return;
+              }
+              const newUser = { username: username, password: password, role: role };
+              users.push(newUser);
+              localStorage.setItem('users', JSON.stringify(users));
+              // Set currentUser in localStorage for immediate profile access
+              localStorage.setItem('currentUser', JSON.stringify(newUser));
+              msg.textContent = "Registration successful! You can now login.";
+              msg.style.color = "green";
+              setTimeout(function() {
+                registerFormWrap.style.display = 'none';
+                loginForm.style.display = 'block';
+              }, 1500);
+            });
+          }
+        });
+            msg.textContent = "Username already exists.";
+            msg.style.color = "red";
+            return;
+            
+          }
+          users.push({ username: username, password: password, role: role });
+          localStorage.setItem('users', JSON.stringify(users));
+          msg.textContent = "Registration successful! You can now login.";
+          msg.style.color = "green";
+          setTimeout(function() {
+            registerFormWrap.style.display = 'none';
+            loginForm.style.display = 'block';
+          }, 1500);
+        });
+      
+  </script>
+  <script src="script.js"></script>
+  <script>
+document.addEventListener('DOMContentLoaded', function() {
+  const loginForm = document.getElementById('loginForm');
+  const registerFormWrap = document.getElementById('registerFormWrap');
+  const showRegister = document.getElementById('showRegister');
+  if (showRegister) {
+    showRegister.addEventListener('click', function(e) {
+      e.preventDefault();
+      loginForm.style.display = 'none';
+      registerFormWrap.style.display = 'block';
+    });
+  }
+  document.addEventListener('click', function(e) {
+    if (e.target && e.target.id === 'showLogin') {
+      e.preventDefault();
+      registerFormWrap.style.display = 'none';
+      loginForm.style.display = 'block';
+    }
+  });
+});
+</script>
+</body>
+</html>

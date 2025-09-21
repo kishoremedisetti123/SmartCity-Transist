@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Passenger Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      background-color: #f8f9fa;
+    }
+    .navbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 20px;
+      background-color: #004080;
+      color: white;
+    }
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 15px;
+    }
+    .dashboard-layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+      padding: 20px;
+    }
+    .left-panel, .right-panel {
+      background: white;
+      padding: 15px;
+      border-radius: 10px;
+      box-shadow: 0px 2px 6px rgba(0,0,0,0.1);
+    }
+    select, button {
+      padding: 6px 12px;
+      margin: 5px 0;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      cursor: pointer;
+    }
+    .bus-list li {
+      padding: 8px;
+      border-bottom: 1px solid #eee;
+      cursor: pointer;
+      list-style: none;
+    }
+    .bus-list li:hover {
+      background: #f0f8ff;
+    }
+    .info-card {
+      margin-top: 15px;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      background: #fafafa;
+    }
+    .footer {
+      padding: 15px 20px;
+      text-align: center;
+      background: #004080;
+      color: white;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .notif-dropdown {
+  position: fixed;
+  top: 70px;
+  right: 40px;
+  background: #fff;
+  border: 1px solid #004080;
+  padding: 14px 18px;
+  border-radius: 10px;
+  display: none;
+  width: 240px;
+  box-shadow: 0px 4px 16px rgba(0,0,0,0.25);
+  z-index: 9999;
+  font-size: 1.08rem;
+  color: #222;
+    }
+    .active-route {
+      font-weight: bold;
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body class="theme-passenger">
+  <script src="script.js"></script>
+  <!-- Navbar -->
+  <header class="navbar" style="display: flex; align-items: center; justify-content: space-between; width: 100vw; left: 50%; right: 50%; position: relative; margin-left: -50vw; margin-right: -50vw;">
+  <!-- Notifications Dropdown -->
+  <div id="notifDropdown" class="notif-dropdown" style="display:none;">No new notifications</div>
+    <h2 style="flex: 1; text-align: center; margin: 0; padding: 1rem 0; font-size: 2.2rem; letter-spacing: 1px; background: var(--header-bg, #004080); color: var(--header-color, #fff);">🚏 SmallCity Transit - Passenger</h2>
+    <div class="nav-right" style="position: absolute; right: 2rem; top: 50%; transform: translateY(-50%); display: flex; gap: 0.5rem;">
+      <div id="notifIcon" onclick="toggleNotif()">🔔</div>
+      <button id="profileBtn" style="margin-right:8px;padding:7px 18px;border-radius:7px;font-size:1.08rem;background:#fff;color:#004080;border:1.5px solid #004080;cursor:pointer;">👤 Profile</button>
+      <button onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+
+
+  <!-- Main Dashboard -->
+  <main class="dashboard-layout">
+    <!-- Left Panel: Map + Routes -->
+    <section class="left-panel">
+      <h3>🗺️ Live Tracking</h3>
+      <div style="display:flex; gap:10px; align-items:center; margin-bottom:10px;">
+  <div style="position:relative;display:inline-block;width:260px;">
+    <input id="placeSearch" type="text" placeholder="Search Where you want to go." style="padding:8px 14px; border-radius:6px; border:1.2px solid #0077b6; width:100%; font-size:1.07rem;" autocomplete="off">
+    <div id="autoSuggest" style="position:absolute;top:100%;left:0;width:100%;z-index:1000;background:#fff;border:1px solid #0077b6;border-radius:0 0 8px 8px;box-shadow:0 2px 8px rgba(0,0,0,0.08);display:none;"></div>
+  </div>
+  <button onclick="detectLocation()">📍 Use My Location</button>
+  </div>
+      </div>
+      <div id="searchResults" style="position:relative;"></div>
+    <!-- JS logic moved to end of file for proper structure -->
+      <div id="map" style="height:400px; width:100%; border-radius:10px; margin-top:10px;"></div>
+    </section>
+    <section class="right-panel">
+  <div id="favPopup" style="display:none;position:fixed;top:30%;left:50%;transform:translate(-50%,-50%);z-index:100000;background:#43a047;font-weight:bold;color:#fff;padding:22px 40px;border-radius:12px;font-size:1.35rem;box-shadow:0 6px 32px rgba(0,0,0,0.28);transition:opacity 0.25s;opacity:0;pointer-events:none;text-align:center;">Added to favorites!</div>
+  <h3>🚌 Available Buses</h3>
+     
+
+      <div class="info-card">
+        <h4>� Bus Info</h4>
+        <p id="busInfo">Select a place to view bus info.</p>
+      </div>
+      <div class="info-card">
+        <h4>💰 Fare & Duration</h4>
+        <p id="fareInfo">Select a place to view fare and duration.</p>
+      </div>
+      <div class="info-card">
+        <h4>👥 Occupancy</h4>
+        <p id="crowdInfo">AI/IoT-based bus occupancy estimation.</p>
+      </div>
+      <div class="info-card">
+  <h4>⭐ Favorites</h4>
+  <button id="favBtn" onclick="saveFavorite(placeSearch.value)">Add to Favorite</button>
+  <ul id="favList" style="margin:8px 0 0 0; padding-left:18px;"></ul>
+      </div>
+      <div class="info-card" style="margin-top: 15px;">
+        <button id="openChatBtn" style="background:#1976d2; color:#fff; border:none; border-radius:7px; padding:8px 20px; font-size:1.08rem; cursor:pointer; width:100%;">💬 Chat</button>
+      </div>
+  <!-- Chat Modal (Passenger) -->
+  <div id="chatModal" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:rgba(0,0,0,0.25); z-index:20000;">
+    <div id="chatPanel" style="position:fixed; top:0; right:0; height:100vh; width:350px; max-width:95vw; background:#fff; border-left:3.5px solid #1976d2; box-shadow:-8px 0 32px rgba(0,0,0,0.18); z-index:20001; display:flex; flex-direction:column; transform:translateX(100%); opacity:0; transition:transform 0.38s cubic-bezier(.4,1.6,.4,1), opacity 0.22s;">
+      <div style="background:#1976d2; color:#fff; padding:18px 22px 14px 22px; display:flex; align-items:center; justify-content:space-between;">
+        <span style="font-size:1.2rem; font-weight:600;">💬 Passenger Chat</span>
+        <button id="closeChatModal" style="background:none; border:none; color:#fff; font-size:1.7rem; cursor:pointer;">&times;</button>
+      </div>
+      <div id="chatMessages" style="flex:1; min-height:120px; max-height:calc(100vh - 140px); overflow-y:auto; padding:14px; background:#f5faff;"></div>
+      <div style="display:flex; border-top:1px solid #e0e0e0;">
+        <input id="chatInput" type="text" placeholder="Type a message..." style="flex:1; border:none; padding:12px; font-size:1rem; outline:none;">
+        <button id="sendChatBtn" style="background:#1976d2; color:#fff; border:none; padding:0 18px; font-size:1.2rem; cursor:pointer;">➤</button>
+      </div>
+    </div>
+  </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div>🚍 Travel Info: ETA, Fare & Crowd Density available</div>
+    <div>
+      🌐 Language:
+  <button id="engBtn" type="button">English</button>
+  <button id="hindiBtn" type="button">हिन्दी</button>
+      <span id="langText">Hello Passenger!</span>
+    </div>
+  </footer>
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    // Chat modal logic (Passenger)
+    document.getElementById('openChatBtn').onclick = function() {
+      var modal = document.getElementById('chatModal');
+      var panel = document.getElementById('chatPanel');
+      modal.style.display = 'block';
+      setTimeout(function() {
+        panel.style.transform = 'translateX(0)';
+        panel.style.opacity = '1';
+        document.getElementById('chatInput').focus();
+      }, 10);
+    };
+    document.getElementById('closeChatModal').onclick = function() {
+      var modal = document.getElementById('chatModal');
+      var panel = document.getElementById('chatPanel');
+      panel.style.transform = 'translateX(100%)';
+      panel.style.opacity = '0';
+      setTimeout(function() {
+        modal.style.display = 'none';
+      }, 380);
+    };
+    document.getElementById('sendChatBtn').onclick = sendChatMessage;
+    document.getElementById('chatInput').addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') sendChatMessage();
+    });
+    function sendChatMessage() {
+      var input = document.getElementById('chatInput');
+      var msg = input.value.trim();
+      if (!msg) return;
+      var chatMessages = document.getElementById('chatMessages');
+      var div = document.createElement('div');
+      div.style.margin = '6px 0';
+      div.style.textAlign = 'right';
+      div.innerHTML = '<span style="background:#1976d2;color:#fff;padding:7px 14px;border-radius:14px 14px 2px 14px;display:inline-block;max-width:80%;word-break:break-word;">' + msg + '</span>';
+      chatMessages.appendChild(div);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+      input.value = '';
+
+      // Smart assistant responses
+      setTimeout(function() {
+        var botDiv = document.createElement('div');
+        botDiv.style.margin = '6px 0';
+        botDiv.style.textAlign = 'left';
+        botDiv.innerHTML = '<span style="background:#e0e0e0;color:#222;padding:7px 14px;border-radius:14px 14px 14px 2px;display:inline-block;max-width:80%;word-break:break-word;">' + getChatbotReply(msg) + '</span>';
+        chatMessages.appendChild(botDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }, 500);
+    }
+
+    function getChatbotReply(msg) {
+      msg = msg.toLowerCase();
+      if (msg === 'hi' || msg === 'hello') {
+        return 'Hi! This is SmartCity Transit chat assistant. How can I help you?';
+      }
+      if (msg.includes('frequent') || msg.includes('faq')) {
+        return 'Here are some frequent questions I can answer:\n- How do I check bus timings?\n- How do I find my route?\n- How do I report an issue?';
+      }
+      if (msg.includes('timing') || msg.includes('time')) {
+        return 'You can check bus timings in the Live Tracking section or by searching your destination.';
+      }
+      if (msg.includes('route') || msg.includes('find')) {
+        return 'To find your route, use the search bar or select from the list of popular places.';
+      }
+      if (msg.includes('report') || msg.includes('issue')) {
+        return 'To report an issue, use the Help or Report Issue quick action buttons.';
+      }
+      return 'I am here to help! Please ask your question.';
+    }
+    // Close chat modal on outside click
+    document.getElementById('chatModal').addEventListener('mousedown', function(e) {
+      var panel = document.getElementById('chatPanel');
+      if (e.target === this) {
+        panel.style.transform = 'translateX(100%)';
+        panel.style.opacity = '0';
+        setTimeout(() => { this.style.display = 'none'; }, 380);
+      }
+    });
+    // Backend: 45 places and mapping to bus routes
+    const places = [
+      "RK Beach", "Kailasagiri", "Simhachalam Temple", "INS Kursura Submarine Museum", "Yarada Beach", "Dolphin's Nose", "Rishikonda Beach", "VUDA Park", "Bheemili Beach", "Indira Gandhi Zoological Park", "Rushikonda Hill", "Ross Hill Church", "Victory at Sea War Memorial", "Matsyadarshini Aquarium", "Tenneti Park", "Kambalakonda Wildlife Sanctuary", "Lawson's Bay Beach", "Gangavaram Beach", "Appikonda Beach", "Borra Caves", "Araku Valley", "Katiki Waterfalls", "Thotlakonda", "Bavikonda", "Sankaram", "Erra Matti Dibbalu", "Mudasarlova Reservoir", "Darga Konda", "Sri Kanaka Mahalakshmi Temple", "Jagadamba Centre", "Central Park", "City Central Library", "VUDA City Central Park", "Old Town", "Steel Plant Township", "Gajuwaka", "MVP Colony", "Seethammadhara", "Dwaraka Nagar", "Waltair Uplands", "Siripuram", "Maddilapalem", "Gopalapatnam", "Pendurthi", "Anakapalle", "Sabbavaram", "Port Area", "Venkojipalem", "HB Colony",
+      // 55 more popular places/junctions in Visakhapatnam
+      "Kurmannapalem", "Akkayyapalem", "Kancharapalem", "Marripalem", "Railway New Colony", "Gopalapatnam Junction", "Scindia", "Malkapuram", "Sheela Nagar", "Auto Nagar", "Duvvada", "Lankelapalem", "Parawada", "Yelamanchili", "Sagar Nagar", "Chinna Waltair", "Peda Waltair", "Kommadi", "PM Palem", "Vepagunta", "Gnanapuram", "Allipuram", "Asilmetta", "Dabagardens", "RTC Complex", "Siripuram Junction", "Maddilapalem Junction", "NAD Junction", "Gajuwaka Junction", "Kurmannapalem Junction", "Aganampudi", "Pedagantyada", "Peda Gantyada", "Pithapuram Colony", "HB Colony Junction", "Venkojipalem Junction", "Seethampeta", "Chinna Gadhili", "Peda Gadhili", "Kailasapuram", "Kailasa Metta", "Kothavalasa", "Sontyam", "Brodipet", "Kothapeta", "Kothuru", "Kothuru Junction", "Kothapeta Junction", "Kothavalasa Junction", "Kothapeta Market", "Kothapeta Bus Stop", "Kothapeta Center", "Kothapeta Main Road", "Kothapeta Cross Road", "Kothapeta Circle", "Kothapeta Chowk"
+    ];
+  const placeToRoutes = {
+  // Add placeholder route info for new places
+  "Kurmannapalem": [{route: "C3", name: "Kurmannapalem ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Akkayyapalem": [{route: "B2", name: "Akkayyapalem ↔ Railway Station", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Kancharapalem": [{route: "B2", name: "Kancharapalem ↔ Railway Station", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Marripalem": [{route: "B2", name: "Marripalem ↔ Railway Station", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Railway New Colony": [{route: "B2", name: "Railway New Colony ↔ Railway Station", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Gopalapatnam Junction": [{route: "C3", name: "Gopalapatnam Junction ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Scindia": [{route: "C3", name: "Scindia ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Malkapuram": [{route: "C3", name: "Malkapuram ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Sheela Nagar": [{route: "C3", name: "Sheela Nagar ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Auto Nagar": [{route: "C3", name: "Auto Nagar ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Duvvada": [{route: "C3", name: "Duvvada ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Lankelapalem": [{route: "C3", name: "Lankelapalem ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Parawada": [{route: "C3", name: "Parawada ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Yelamanchili": [{route: "C3", name: "Yelamanchili ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Sagar Nagar": [{route: "A1", name: "Sagar Nagar ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Chinna Waltair": [{route: "A1", name: "Chinna Waltair ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Peda Waltair": [{route: "A1", name: "Peda Waltair ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Kommadi": [{route: "A1", name: "Kommadi ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "PM Palem": [{route: "A1", name: "PM Palem ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Vepagunta": [{route: "C3", name: "Vepagunta ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Gnanapuram": [{route: "B2", name: "Gnanapuram ↔ Railway Station", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Allipuram": [{route: "B2", name: "Allipuram ↔ Railway Station", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Asilmetta": [{route: "B2", name: "Asilmetta ↔ Railway Station", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Dabagardens": [{route: "B2", name: "Dabagardens ↔ Railway Station", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "RTC Complex": [{route: "B2", name: "RTC Complex ↔ Railway Station", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Siripuram Junction": [{route: "A1", name: "Siripuram Junction ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Maddilapalem Junction": [{route: "A1", name: "Maddilapalem Junction ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "NAD Junction": [{route: "C3", name: "NAD Junction ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Gajuwaka Junction": [{route: "C3", name: "Gajuwaka Junction ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kurmannapalem Junction": [{route: "C3", name: "Kurmannapalem Junction ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Aganampudi": [{route: "C3", name: "Aganampudi ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Pedagantyada": [{route: "C3", name: "Pedagantyada ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Peda Gantyada": [{route: "C3", name: "Peda Gantyada ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Pithapuram Colony": [{route: "A1", name: "Pithapuram Colony ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "HB Colony Junction": [{route: "A1", name: "HB Colony Junction ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Venkojipalem Junction": [{route: "A1", name: "Venkojipalem Junction ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Seethampeta": [{route: "A1", name: "Seethampeta ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Chinna Gadhili": [{route: "A1", name: "Chinna Gadhili ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Peda Gadhili": [{route: "A1", name: "Peda Gadhili ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Kailasapuram": [{route: "A1", name: "Kailasapuram ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Kailasa Metta": [{route: "A1", name: "Kailasa Metta ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+  "Kothavalasa": [{route: "C3", name: "Kothavalasa ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Sontyam": [{route: "C3", name: "Sontyam ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Brodipet": [{route: "C3", name: "Brodipet ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothapeta": [{route: "C3", name: "Kothapeta ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothuru": [{route: "C3", name: "Kothuru ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothuru Junction": [{route: "C3", name: "Kothuru Junction ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothapeta Junction": [{route: "C3", name: "Kothapeta Junction ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothavalasa Junction": [{route: "C3", name: "Kothavalasa Junction ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothapeta Market": [{route: "C3", name: "Kothapeta Market ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothapeta Bus Stop": [{route: "C3", name: "Kothapeta Bus Stop ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothapeta Center": [{route: "C3", name: "Kothapeta Center ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothapeta Main Road": [{route: "C3", name: "Kothapeta Main Road ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothapeta Cross Road": [{route: "C3", name: "Kothapeta Cross Road ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothapeta Circle": [{route: "C3", name: "Kothapeta Circle ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+  "Kothapeta Chowk": [{route: "C3", name: "Kothapeta Chowk ↔ RTC Complex", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "RK Beach": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Kailasagiri": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Simhachalam Temple": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "INS Kursura Submarine Museum": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Yarada Beach": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Dolphin's Nose": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Rishikonda Beach": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "VUDA Park": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Bheemili Beach": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Indira Gandhi Zoological Park": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Rushikonda Hill": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Ross Hill Church": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Victory at Sea War Memorial": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Matsyadarshini Aquarium": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Tenneti Park": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Kambalakonda Wildlife Sanctuary": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Lawson's Bay Beach": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Gangavaram Beach": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Appikonda Beach": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Borra Caves": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Araku Valley": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Katiki Waterfalls": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Thotlakonda": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Bavikonda": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Sankaram": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Erra Matti Dibbalu": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Mudasarlova Reservoir": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Darga Konda": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Sri Kanaka Mahalakshmi Temple": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Jagadamba Centre": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Central Park": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "City Central Library": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "VUDA City Central Park": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Old Town": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Steel Plant Township": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Gajuwaka": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "MVP Colony": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Seethammadhara": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Dwaraka Nagar": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Waltair Uplands": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Siripuram": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Maddilapalem": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "Gopalapatnam": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Pendurthi": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Anakapalle": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Sabbavaram": [{route: "C3", name: "Visakhapatnam ↔ RTC Complex", fare: "₹25", duration: "40 mins", crowd: "High"}],
+      "Port Area": [{route: "B2", name: "Visakhapatnam ↔ Railway Station", fare: "₹20", duration: "30 mins", crowd: "Medium"}],
+      "Venkojipalem": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}],
+      "HB Colony": [{route: "A1", name: "Visakhapatnam ↔ Beach Road", fare: "₹15", duration: "20 mins", crowd: "Low"}]
+    };
+    // All dashboard JS, including map, profile, notification, language, etc.
+    document.addEventListener("DOMContentLoaded", function() {
+      // Autocomplete for placeSearch (all 45 places, show details on click)
+      const placeSearch = document.getElementById('placeSearch');
+      const autoSuggest = document.getElementById('autoSuggest');
+      placeSearch.addEventListener('input', function() {
+        const val = placeSearch.value.trim().toLowerCase();
+        if (!val) {
+          autoSuggest.style.display = 'none';
+          return;
+        }
+        // Suggest all places matching input
+        const matches = places.filter(place => place.toLowerCase().includes(val));
+        if (matches.length === 0) {
+          autoSuggest.style.display = 'none';
+          return;
+        }
+        autoSuggest.innerHTML = matches.map(place => `<div class="suggest-item" style="padding:7px 12px;cursor:pointer;">${place}</div>`).join('');
+        autoSuggest.style.display = 'block';
+        Array.from(autoSuggest.children).forEach((item, idx) => {
+          item.addEventListener('mousedown', function(e) {
+            const selectedPlace = matches[idx];
+            placeSearch.value = selectedPlace;
+            autoSuggest.style.display = 'none';
+            // Show details for this place
+            showPlaceDetails(selectedPlace);
+          });
+        });
+      });
+      // Hide suggestions on blur
+      placeSearch.addEventListener('blur', function() {
+        setTimeout(() => { autoSuggest.style.display = 'none'; }, 120);
+      });
+      // If user presses Enter, select first suggestion
+      placeSearch.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && autoSuggest.style.display === 'block') {
+          const first = autoSuggest.querySelector('.suggest-item');
+          if (first) {
+            placeSearch.value = first.textContent;
+            autoSuggest.style.display = 'none';
+            showPlaceDetails(first.textContent);
+            e.preventDefault();
+          }
+        }
+      });
+
+      // Show details for a selected place
+      function showPlaceDetails(placeName) {
+        const details = placeToRoutes[placeName];
+        if (!details || details.length === 0) {
+          document.getElementById('busInfo').innerText = 'No bus info available.';
+          document.getElementById('fareInfo').innerText = 'No fare info available.';
+          document.getElementById('crowdInfo').innerText = 'No crowd info available.';
+          return;
+        }
+        // For now, show the first route for the place
+        const info = details[0];
+        // Show bus number and ETA
+        let busNum = info.route;
+        let eta = (routes[info.route] && routes[info.route].eta) ? routes[info.route].eta + ' mins' : 'N/A';
+        document.getElementById('busInfo').innerHTML = `<b>Bus Number:</b> ${busNum} <br><b>Route:</b> ${info.name} <br><b>ETA:</b> ${eta}`;
+        document.getElementById('fareInfo').innerText = `Fare: ${info.fare} | Duration: ${info.duration}`;
+        document.getElementById('crowdInfo').innerText = `Crowd Density: ${info.crowd}`;
+        // Optionally, select the route on the map if it exists
+        if (routes[info.route]) {
+          selectRoute(info.route);
+        }
+      }
+      // Profile slide-in panel logic
+      const profileBtn = document.getElementById('profileBtn');
+      let profilePanel = null;
+      profileBtn.addEventListener('click', function() {
+        if (!profilePanel) {
+          profilePanel = document.createElement('div');
+          profilePanel.id = 'profilePanel';
+          profilePanel.style.position = 'fixed';
+          profilePanel.style.top = '0';
+          profilePanel.style.right = '0';
+          profilePanel.style.height = '100vh';
+          profilePanel.style.width = 'min(350px, 95vw)';
+          profilePanel.style.maxWidth = '100vw';
+          profilePanel.style.overflowY = 'auto';
+          profilePanel.style.background = 'linear-gradient(135deg, #e0f7fa 0%, #b2ebf2 60%, #00b4d8 100%)';
+          profilePanel.style.borderLeft = '3.5px solid #0077b6';
+          profilePanel.style.boxShadow = '-8px 0 32px rgba(0,0,0,0.18)';
+          profilePanel.style.zIndex = '10010';
+          profilePanel.style.padding = '44px 32px 28px 32px';
+          profilePanel.style.transition = 'transform 0.38s cubic-bezier(.4,1.6,.4,1), opacity 0.22s';
+          profilePanel.style.transform = 'translateX(100%)';
+          profilePanel.style.opacity = '0';
+          profilePanel.style.display = 'flex';
+          profilePanel.style.flexDirection = 'column';
+          profilePanel.style.alignItems = 'center';
+          profilePanel.innerHTML = `
+            <div style="width:90px;height:90px;border-radius:50%;background:linear-gradient(135deg,#00b4d8 60%,#0077b6 100%);display:flex;align-items:center;justify-content:center;margin-bottom:18px;box-shadow:0 2px 12px rgba(0,0,0,0.10);">
+              <span style="font-size:3.2rem;color:#fff;">👤</span>
+            </div>
+            <h2 style="color:#004080;margin:0 0 18px 0;font-weight:700;letter-spacing:1px;">Your Profile</h2>
+          `;
+          // Get user details
+          const user = JSON.parse(localStorage.getItem('currentUser') || 'null');
+          if (user) {
+            profilePanel.innerHTML += `
+              <div style="margin-bottom:14px;font-size:1.13rem;"><b>Username:</b> <span id="profileUsername">${user.username}</span></div>
+              <div style="margin-bottom:14px;font-size:1.13rem;"><b>Password:</b> <span id="profilePassword">${user.password}</span></div>
+              <div style="margin-bottom:22px;font-size:1.13rem;"><b>Role:</b> <span id="profileRole">${user.role}</span></div>
+            `;
+          } else {
+            profilePanel.innerHTML += `<div style="color:#d90429;">User not found.</div>`;
+          }
+          // Add close button (with hover/active effect)
+          profilePanel.innerHTML += `<button id="closeProfilePanel" style="position:absolute;top:16px;right:22px;font-size:2.1rem;background:none;border:none;color:#004080;cursor:pointer;transition:color 0.18s;" onmouseover="this.style.color='#d90429'" onmouseout="this.style.color='#004080'">&times;</button>`;
+          // Add a subtle divider
+          profilePanel.innerHTML += `<hr style="width:80%;border:0;border-top:1.5px solid #b2ebf2;margin:18px 0 10px 0;">`;
+          // Add a fun tip or greeting
+          profilePanel.innerHTML += `<div style="font-size:1.01rem;color:#0077b6;text-align:center;opacity:0.85;">Welcome, <b>${user ? user.username : ''}</b>!<br>Have a great journey with SmallCity Transit 🚍</div>`;
+          document.body.appendChild(profilePanel);
+          // Animate in
+          setTimeout(() => {
+            profilePanel.style.transform = 'translateX(0)';
+            profilePanel.style.opacity = '1';
+          }, 10);
+          // Close on close button
+          document.getElementById('closeProfilePanel').onclick = function() {
+            profilePanel.style.transform = 'translateX(100%)';
+            profilePanel.style.opacity = '0';
+            setTimeout(() => {
+              if (profilePanel) { profilePanel.remove(); profilePanel = null; }
+            }, 380);
+          };
+        } else {
+          // Animate out and remove
+          profilePanel.style.transform = 'translateX(100%)';
+          profilePanel.style.opacity = '0';
+          setTimeout(() => {
+            if (profilePanel) { profilePanel.remove(); profilePanel = null; }
+          }, 380);
+        }
+      });
+
+      // Language button logic (robust to translation)
+      function setLangBtnStyles(active) {
+        const engBtn = document.getElementById('engBtn');
+        const hindiBtn = document.getElementById('hindiBtn');
+        if (engBtn && hindiBtn) {
+          if (active === 'en') {
+            engBtn.style.fontWeight = 'bold';
+            engBtn.style.textDecoration = 'underline';
+            hindiBtn.style.fontWeight = 'normal';
+            hindiBtn.style.textDecoration = 'none';
+          } else {
+            hindiBtn.style.fontWeight = 'bold';
+            hindiBtn.style.textDecoration = 'underline';
+            engBtn.style.fontWeight = 'normal';
+            engBtn.style.textDecoration = 'none';
+          }
+        }
+      }
+      setLangBtnStyles('en');
+      document.querySelector('.footer').addEventListener('click', function(e) {
+        if (e.target && e.target.id === 'hindiBtn') {
+          switchLang('hi');
+          setLangBtnStyles('hi');
+        } else if (e.target && e.target.id === 'engBtn') {
+          switchLang('en');
+          setLangBtnStyles('en');
+        }
+      });
+
+      // Map logic
+      const routes = {
+    A1: {name:"Visakhapatnam ↔ Beach Road", color:"blue", coords:[[17.6868,83.2185],[17.6950,83.2100],[17.7050,83.2050]], eta:10, crowd:"Low", fare:"₹15", duration:"20 mins"},
+    B2: {name:"Visakhapatnam ↔ Railway Station", color:"green", coords:[[17.6868,83.2185],[17.6780,83.2300],[17.6700,83.2400]], eta:15, crowd:"Medium", fare:"₹20", duration:"30 mins"},
+    C3: {name:"Visakhapatnam ↔ RTC Complex", color:"red", coords:[[17.6868,83.2185],[17.6900,83.2250],[17.7000,83.2350]], eta:20, crowd:"High", fare:"₹25", duration:"40 mins"}
+      };
+
+      let map, currentRoute=null, polyline=null, busMarker=null, routePoints=[], stepIndex=0;
+
+  map = L.map("map", { zoomControl: false }).setView([17.6868, 83.2185], 13);
+  L.control.zoom({ position: 'topright' }).addTo(map);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution: '&copy; OSM Contributors' }).addTo(map);
+
+      const pointerIcon = L.icon({iconUrl:"https://cdn-icons-png.flaticon.com/512/684/684908.png",iconSize:[30,30],iconAnchor:[15,30],popupAnchor:[0,-30]});
+
+      // Populate bus list
+      const busList = document.getElementById("busList");
+      Object.keys(routes).forEach(key => {
+  const route = routes[key];
+  const li = document.createElement("li");
+  // Show only route name and ETA by default
+  li.innerText = `${route.name} — ETA: ${route.eta} mins`;
+  li.style.color = route.color;
+  li.dataset.route = key;
+  li.addEventListener("click", () => selectRoute(key));
+  busList.appendChild(li);
+      });
+
+      document.getElementById("routeSelect").addEventListener("change", e => selectRoute(e.target.value));
+
+
+      // When a bus is selected from the dropdown, update fare and occupancy details
+      document.getElementById("routeSelect").addEventListener("change", function(e) {
+        const key = e.target.value;
+        const busList = document.getElementById("busList");
+        // Reset all bus list items
+        Array.from(busList.children).forEach(li => {
+          li.innerText = `${routes[li.dataset.route].name} — ETA: ${routes[li.dataset.route].eta} mins`;
+          li.style.fontWeight = "";
+          li.style.background = "";
+        });
+        if (routes[key]) {
+          document.getElementById("fareInfo").innerText = `Fare: ${routes[key].fare} | Duration: ${routes[key].duration}`;
+          document.getElementById("crowdInfo").innerText = `Crowd Density: ${routes[key].crowd}`;
+        } else {
+          document.getElementById("fareInfo").innerText = "Select a route to view fare and duration.";
+          document.getElementById("crowdInfo").innerText = "AI/IoT-based bus occupancy estimation.";
+        }
+      });
+
+      setInterval(moveBus, 800);
+      loadFav();
+
+      function interpolateRoute(coords, steps=50){
+        const points=[];
+        for(let i=0;i<coords.length-1;i++){
+          const [lat1,lng1]=coords[i], [lat2,lng2]=coords[i+1];
+          for(let j=0;j<steps;j++){
+            points.push([lat1 + (lat2-lat1)*(j/steps), lng1 + (lng2-lng1)*(j/steps)]);
+          }
+        }
+        points.push(coords[coords.length-1]);
+        return points;
+      }
+
+      function selectRoute(key){
+        if(!key) return;
+        currentRoute = routes[key];
+        stepIndex=0;
+
+        if(polyline) map.removeLayer(polyline);
+        if(busMarker) map.removeLayer(busMarker);
+
+        polyline = L.polyline(currentRoute.coords, {color:currentRoute.color, weight:5}).addTo(map);
+        routePoints = interpolateRoute(currentRoute.coords, 100);
+
+        busMarker = L.marker(routePoints[0], {icon:L.icon({iconUrl:"https://cdn-icons-png.flaticon.com/512/684/684908.png",iconSize:[30,30],iconAnchor:[15,30]})})
+          .addTo(map)
+          .bindPopup(`<b>${currentRoute.name}</b><br>ETA: ${currentRoute.eta} mins`);
+
+        document.getElementById("fareInfo").innerText = `Fare: ${currentRoute.fare} | Duration: ${currentRoute.duration}`;
+        document.getElementById("crowdInfo").innerText = `Crowd Density: ${currentRoute.crowd}`;
+        map.fitBounds(polyline.getBounds());
+
+        // Highlight active bus in list
+        document.querySelectorAll("#busList li").forEach(li => li.classList.remove("active-route"));
+        document.querySelector(`#busList li[data-route="${key}"]`).classList.add("active-route");
+
+        // Sync dropdown
+        document.getElementById("routeSelect").value = key;
+      }
+
+      function moveBus(){
+        if(currentRoute && busMarker && routePoints.length>0){
+          stepIndex=(stepIndex+1)%routePoints.length;
+          busMarker.setLatLng(routePoints[stepIndex]);
+          busMarker.setPopupContent(`<b>${currentRoute.name}</b><br>ETA: ${Math.max(1, currentRoute.eta - Math.floor(stepIndex/50))} mins`);
+        }
+      }
+
+      function saveFavorite(place){
+  showFavPopup();
+  if (!place) place = searchBox.value;
+  if (!place) return;
+  let favs = JSON.parse(localStorage.getItem('favPlaces') || '[]');
+  if (!favs.includes(place)) {
+    favs.push(place);
+    localStorage.setItem('favPlaces', JSON.stringify(favs));
+  }
+  loadFav();
+}
+
+function showFavPopup() {
+  const popup = document.getElementById('favPopup');
+  if (!popup) return;
+  popup.style.display = 'block';
+  popup.style.opacity = '1';
+  setTimeout(() => {
+    popup.style.opacity = '0';
+    setTimeout(() => { popup.style.display = 'none'; }, 400);
+  }, 1200);
+}
+
+      function loadFav(){
+        const favs = JSON.parse(localStorage.getItem('favPlaces') || '[]');
+        const favList = document.getElementById('favList');
+        favList.innerHTML = '';
+        if (favs.length === 0) {
+          favList.innerHTML = '<li style="color:#888;">No favorites yet.</li>';
+        } else {
+          favs.forEach(place => {
+            const li = document.createElement('li');
+            li.textContent = place;
+            favList.appendChild(li);
+          });
+        }
+      }
+
+      function toggleNotif(){
+        const dropdown = document.getElementById("notifDropdown");
+        if (!dropdown) return;
+        if (dropdown.style.display === "block") {
+          dropdown.style.display = "none";
+        } else {
+          dropdown.style.display = "block";
+          dropdown.style.zIndex = 9999;
+          dropdown.style.position = "fixed";
+          dropdown.style.top = "70px";
+          dropdown.style.right = "40px";
+          dropdown.style.background = "#fff";
+          dropdown.style.border = "1px solid #004080";
+          dropdown.style.padding = "14px 18px";
+          dropdown.style.borderRadius = "10px";
+          dropdown.style.width = "240px";
+          dropdown.style.boxShadow = "0px 4px 16px rgba(0,0,0,0.25)";
+          dropdown.style.fontSize = "1.08rem";
+          dropdown.style.color = "#222";
+        }
+      }
+
+      // Detect user location and show on map with marker
+window.detectLocation = function() {
+  if (!navigator.geolocation) {
+    alert('Geolocation is not supported by your browser.');
+    return;
+  }
+  navigator.geolocation.getCurrentPosition(function(position) {
+    const lat = position.coords.latitude;
+    const lng = position.coords.longitude;
+    // Remove previous user marker if exists
+    if (window.userLocationMarker) {
+      map.removeLayer(window.userLocationMarker);
+    }
+    window.userLocationMarker = L.marker([lat, lng], {
+      icon: L.icon({
+        iconUrl: 'https://cdn-icons-png.flaticon.com/512/684/684908.png',
+        iconSize: [32, 32],
+        iconAnchor: [16, 32],
+        popupAnchor: [0, -32]
+      })
+    }).addTo(map).bindPopup('You are here!').openPopup();
+    map.setView([lat, lng], 15);
+  }, function() {
+    alert('Unable to retrieve your location.');
+  });
+};
+
+      // Full-page language switch
+      const translations = {
+        hi: {
+          header: "🚏 स्मॉलसिटी ट्रांजिट - यात्री",
+          liveTracking: "🗺️ लाइव ट्रैकिंग",
+          selectRoute: "रूट चुनें:",
+          availableBuses: "🚌 उपलब्ध बसें",
+          fareDuration: "💰 किराया और अवधि",
+          fareInfo: "किराया और अवधि देखने के लिए एक रूट चुनें।",
+          occupancy: "👥 भीड़",
+          crowdInfo: "एआई/आईओटी आधारित बस भीड़ अनुमान।",
+          favorites: "⭐ पसंदीदा",
+          saveRoute: "रूट सेव करें",
+          savedStop: "सहेजा गया स्टॉप:",
+          travelInfo: "🚍 यात्रा जानकारी: ईटीए, किराया और भीड़ घनत्व उपलब्ध",
+          langText: "नमस्ते यात्री!",
+          english: "अंग्रेज़ी",
+          hindi: "हिन्दी"
+        },
+        en: {
+          header: "🚏 SmallCity Transit - Passenger",
+          liveTracking: "🗺️ Live Tracking",
+          selectRoute: "Select Route:",
+          availableBuses: "🚌 Available Buses",
+          fareDuration: "💰 Fare & Duration",
+          fareInfo: "Select a route to view fare and duration.",
+          occupancy: "👥 Occupancy",
+          crowdInfo: "AI/IoT-based bus occupancy estimation.",
+          favorites: "⭐ Favorites",
+          saveRoute: "Save Route",
+          savedStop: "Saved Stop:",
+          travelInfo: "🚍 Travel Info: ETA, Fare & Crowd Density available",
+          langText: "Hello Passenger!",
+          english: "English",
+          hindi: "हिन्दी"
+        }
+      };
+
+      function switchLang(lang){
+        const t = translations[lang];
+        if (!t) return;
+        // Header
+        document.querySelector(".navbar h2").innerText = t.header;
+        // Live Tracking
+        document.querySelector(".left-panel h3").innerText = t.liveTracking;
+        document.querySelector("label[for='routeSelect']").innerHTML = `<b>${t.selectRoute}</b>`;
+        // Update dropdown options
+        const routeSelect = document.getElementById("routeSelect");
+        routeSelect.options[0].text = lang === 'hi' ? '-- रूट चुनें --' : '-- Choose a Route --';
+        routeSelect.options[1].text = lang === 'hi' ? 'विशाखापत्तनम ↔ बीच रोड' : 'Visakhapatnam  ↔ Beach Road';
+        routeSelect.options[2].text = lang === 'hi' ? 'विशाखापत्तनम ↔ रेलवे स्टेशन' : 'Visakhapatnam ↔ Railway Station';
+        routeSelect.options[3].text = lang === 'hi' ? 'विशाखापत्तनम ↔ आरटीसी कॉम्प्लेक्स' : 'Visakhapatnam ↔ RTC Complex';
+        // Available Buses
+        document.querySelector(".right-panel h3").innerText = t.availableBuses;
+        // Update bus list
+        const busList = document.getElementById("busList");
+        const busKeys = Object.keys(translations.en);
+        const busNames = [
+          lang === 'hi' ? 'विशाखापत्तनम ↔ बीच रोड' : 'Visakhapatnam ↔ Beach Road',
+          lang === 'hi' ? 'विशाखापत्तनम ↔ रेलवे स्टेशन' : 'Visakhapatnam ↔ Railway Station',
+          lang === 'hi' ? 'विशाखापत्तनम ↔ आरटीसी कॉम्प्लेक्स' : 'Visakhapatnam ↔ RTC Complex'
+        ];
+        Array.from(busList.children).forEach((li, idx) => {
+          const eta = li.innerText.match(/ETA: (\d+) mins/);
+          li.innerText = `${busNames[idx]} — ETA: ${eta ? eta[1] : ''} mins`;
+        });
+        // Fare & Duration
+        document.querySelectorAll(".info-card h4")[0].innerText = t.fareDuration;
+        document.getElementById("fareInfo").innerText = t.fareInfo;
+        // Occupancy
+        document.querySelectorAll(".info-card h4")[1].innerText = t.occupancy;
+        document.getElementById("crowdInfo").innerText = t.crowdInfo;
+        // Favorites
+        document.querySelectorAll(".info-card h4")[2].innerText = t.favorites;
+        document.querySelectorAll(".info-card button")[0].innerText = t.saveRoute;
+        document.getElementById("favStop").previousSibling.textContent = t.savedStop + " ";
+        // Footer
+        document.querySelector(".footer div").innerText = t.travelInfo;
+        document.getElementById("langText").innerText = t.langText;
+        // Footer language buttons
+        const btns = document.querySelectorAll(".footer button");
+        if (btns.length >= 2) {
+          btns[0].innerText = t.english;
+          btns[1].innerText = t.hindi;
+        }
+      }
+
+      // Expose functions globally if needed
+      window.saveFavorite = saveFavorite;
+      window.toggleNotif = toggleNotif;
+      window.switchLang = switchLang;
+      window.selectRoute = selectRoute;
+    });
+  </script>
+  <script src="script.js"></script>
+  <!-- Footer and Leaflet JS ... -->
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    // Google Translate and backend JS logic moved here for structure
+    if (lang !== 'en') {
+      setTimeout(function() {
+        var select = document.querySelector('.goog-te-combo');
+        if (select) {
+          select.value = lang;
+          select.dispatchEvent(new Event('change'));
+        }
+      }, 800);
+    }
+    document.getElementById('langSelect').value = lang;
+
+    // On page load, auto-translate to language in localStorage
+    (function() {
+      var gtDiv = document.createElement('div');
+      gtDiv.id = 'google_translate_element';
+      gtDiv.style.display = 'none';
+      document.body.appendChild(gtDiv);
+      var gt = document.createElement('script');
+      gt.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      document.body.appendChild(gt);
+    })();
+
+    window.googleTranslateElementInit = function() {
+      new window.google.translate.TranslateElement({pageLanguage: 'en', includedLanguages: 'en,hi,pa', layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE, autoDisplay: false}, 'google_translate_element');
+      var lang = localStorage.getItem('selectedLang') || 'en';
+      if (lang !== 'en') {
+        setTimeout(function() {
+          var select = document.querySelector('.goog-te-combo');
+          if (select) {
+            select.value = lang;
+            select.dispatchEvent(new Event('change'));
+          }
+        }, 800);
+      }
+    };
+  <script src="script.js"></script>
+</body>
+</html>

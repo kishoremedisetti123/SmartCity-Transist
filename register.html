@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmallCity Transit - Register</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-section">
+      <h1>Register</h1>
+      <p class="sub">Create your SmallCity Transit account</p>
+      <form id="registerForm">
+        <input type="text" id="regUsername" placeholder="Choose a username" required>
+        <input type="password" id="regPassword" placeholder="Choose a password" required>
+        <input type="password" id="regConfirmPassword" placeholder="Confirm password" required>
+        <select id="regRole" required>
+          <option value="passenger">Passenger</option>
+          <option value="driver">Driver</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button type="submit">Register</button>
+      </form>
+      <p id="registerMsg"></p>
+      <p>Already have an account? <a href="index.html">Login here</a></p>
+    </div>
+  </div>
+  <script src="script.js"></script>
+  <script>
+    // Language select logic using Google Translate API
+    (function() {
+      var gtDiv = document.createElement('div');
+      gtDiv.id = 'google_translate_element';
+      gtDiv.style.display = 'none';
+      document.body.appendChild(gtDiv);
+      var gt = document.createElement('script');
+      gt.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      document.body.appendChild(gt);
+    })();
+
+    window.googleTranslateElementInit = function() {
+      new window.google.translate.TranslateElement({pageLanguage: 'en', includedLanguages: 'en,hi,pa', layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE, autoDisplay: false}, 'google_translate_element');
+      // Set initial language from localStorage
+      var lang = localStorage.getItem('selectedLang') || 'en';
+      if (lang !== 'en') {
+        setTimeout(function() {
+          var select = document.querySelector('.goog-te-combo');
+          if (select) {
+            select.value = lang;
+            select.dispatchEvent(new Event('change'));
+          }
+        }, 800);
+      }
+      document.getElementById('langSelect').value = lang;
+    };
+
+    // On page load, auto-translate to language in localStorage
+    (function() {
+      var gtDiv = document.createElement('div');
+      gtDiv.id = 'google_translate_element';
+      gtDiv.style.display = 'none';
+      document.body.appendChild(gtDiv);
+      var gt = document.createElement('script');
+      gt.src = '//translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+      document.body.appendChild(gt);
+    })();
+
+    window.googleTranslateElementInit = function() {
+      new window.google.translate.TranslateElement({pageLanguage: 'en', includedLanguages: 'en,hi,pa', layout: window.google.translate.TranslateElement.InlineLayout.SIMPLE, autoDisplay: false}, 'google_translate_element');
+      var lang = localStorage.getItem('selectedLang') || 'en';
+      if (lang !== 'en') {
+        setTimeout(function() {
+          var select = document.querySelector('.goog-te-combo');
+          if (select) {
+            select.value = lang;
+            select.dispatchEvent(new Event('change'));
+          }
+        }, 800);
+      }
+    };
+    document.getElementById('registerForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      var username = document.getElementById('regUsername').value.trim();
+      var password = document.getElementById('regPassword').value;
+      var confirmPassword = document.getElementById('regConfirmPassword').value;
+      var role = document.getElementById('regRole').value;
+      var msg = document.getElementById('registerMsg');
+      if (password !== confirmPassword) {
+        msg.textContent = "Passwords do not match.";
+        msg.style.color = "red";
+        return;
+      }
+      // Get users from localStorage or empty array
+      var users = JSON.parse(localStorage.getItem('users') || '[]');
+      // Check if username already exists (for any role)
+      var exists = users.some(function(u) { return u.username === username; });
+      if (exists) {
+        msg.textContent = "Username already exists.";
+        msg.style.color = "red";
+        return;
+      }
+      // Add new user
+      users.push({ username: username, password: password, role: role });
+      localStorage.setItem('users', JSON.stringify(users));
+      msg.textContent = "Registration successful! You can now login.";
+      msg.style.color = "green";
+      // Optionally, redirect to login after short delay
+      setTimeout(function() {
+        window.location.href = 'index.html';
+      }, 1500);
+    });
+  </script>
+</body>
+</html>
